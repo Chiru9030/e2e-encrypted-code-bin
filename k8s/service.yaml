@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: e2e-code-bin
+  namespace: e2e-code-bin
+spec:
+  selector:
+    app: e2e-code-bin
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 3000
+  type: ClusterIP

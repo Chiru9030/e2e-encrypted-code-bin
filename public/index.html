@@ -1,94 +1,171 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>E2E Encrypted Pastebin</title>
-    <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f172a; color: #f8fafc; padding: 2rem; max-width: 800px; margin: 0 auto; }
-        textarea { width: 100%; height: 200px; background: #1e293b; color: #4ade80; border: 1px solid #334155; padding: 1rem; border-radius: 8px; font-family: monospace; }
-        button { background: #3b82f6; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 6px; cursor: pointer; margin-top: 1rem; font-weight: bold; }
-        button:hover { background: #2563eb; }
-        #status { margin-top: 1rem; color: #94a3b8; }
-        .hidden { display: none; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E2E Encrypted Code Bin v1.0 | Zero-Knowledge AES-GCM Vault</title>
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-    <h1>🔒 Secure Code Bin (Zero-Knowledge)</h1>
-    <p>Your code is AES-256-GCM encrypted in your browser. The decryption key is attached to the URL fragment (`#key`). The server never sees your key.</p>
-    
-    <textarea id="code" placeholder="Paste your sensitive code or credentials here..."></textarea>
-    <br>
-    <button id="saveBtn" onclick="encryptAndSave()">Store Securely</button>
-    <button id="loadBtn" onclick="loadAndDecrypt()" class="hidden">Decrypt Code</button>
-    
-    <div id="status"></div>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">ZK</div>
+        <div>
+          <div class="title-row">
+            <h1>E2E Encrypted Code Bin</h1>
+            <span class="badge">AES-256-GCM • ZERO KNOWLEDGE v1.0</span>
+          </div>
+          <p class="subtitle">Browser-Only WebCrypto Encryption • PBKDF2-SHA256 Key Wrapping • Burn-After-Reading SQLite WAL</p>
+        </div>
+      </div>
 
-    <script>
-        // Use standard Web Crypto API
-        async function encryptAndSave() {
-            const code = document.getElementById('code').value;
-            const ptUtf8 = new TextEncoder().encode(code);
-            
-            // Generate a random AES-GCM key
-            const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
-            const iv = crypto.getRandomValues(new Uint8Array(12));
-            
-            // Encrypt in the browser
-            const ctBuffer = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, ptUtf8);
-            
-            // Export key and data to send to server
-            const keyRaw = await crypto.subtle.exportKey('raw', key);
-            const keyB64 = btoa(String.fromCharCode(...new Uint8Array(keyRaw)));
-            const ivB64 = btoa(String.fromCharCode(...iv));
-            const ctB64 = btoa(String.fromCharCode(...new Uint8Array(ctBuffer)));
-            const id = Math.random().toString(36).substring(2, 10);
-            
-            // Send ONLY ciphertext to server
-            await fetch('/api/bins', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id, ciphertext: ctB64, iv: ivB64 })
-            });
+      <div class="auth-bar">
+        <span id="adminStatus" class="pill pill-locked">VAULT OPERATOR LOCKED</span>
+        <input id="adminKeyInput" type="password" placeholder="Operator Admin Key">
+        <button id="adminAuthBtn" type="button" class="btn btn-primary">Unlock Audit</button>
+      </div>
+    </header>
 
-            const link = `${window.location.origin}/#${id}_${keyB64}`;
-            document.getElementById('status').innerHTML = `Saved! Share this exact link: <a href="${link}" style="color:#60a5fa">${link}</a>`;
-            document.getElementById('saveBtn').classList.add('hidden');
-        }
+    <section class="kpis">
+      <article class="kpi">
+        <span class="kpi-label">CRYPTO ENGINE</span>
+        <strong class="kpi-val accent-cyan">WebCrypto</strong>
+        <span class="kpi-sub">256-bit AES-GCM • Client-Only Keys</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">KEY DERIVATION</span>
+        <strong class="kpi-val accent-emerald">PBKDF2</strong>
+        <span class="kpi-sub">310k Iterations + 16B Salt or #Fragment</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">ACTIVE CIPHER BLOBS</span>
+        <strong id="kpiBins" class="kpi-val">—</strong>
+        <span class="kpi-sub">Operator-Visible Ciphertext Count</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">BURNED / AUDITED EVENTS</span>
+        <strong id="kpiAudits" class="kpi-val accent-amber">—</strong>
+        <span class="kpi-sub">Zero Plaintext Stored on Server</span>
+      </article>
+    </section>
 
-        async function loadAndDecrypt() {
-            const hash = window.location.hash.substring(1).split('_');
-            if (hash.length !== 2) return alert("Invalid URL format");
-            
-            const id = hash[0];
-            const keyB64 = hash[1];
-            
-            const res = await fetch(`/api/bins/${id}`);
-            const data = await res.json();
-            
-            // Reconstruct the key and IV
-            const keyRaw = Uint8Array.from(atob(keyB64), c => c.charCodeAt(0));
-            const key = await crypto.subtle.importKey('raw', keyRaw, 'AES-GCM', true, ['decrypt']);
-            const iv = Uint8Array.from(atob(data.iv), c => c.charCodeAt(0));
-            const ct = Uint8Array.from(atob(data.ciphertext), c => c.charCodeAt(0));
-            
-            // Decrypt locally
-            try {
-                const ptBuffer = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
-                document.getElementById('code').value = new TextDecoder().decode(ptBuffer);
-                document.getElementById('status').innerText = "Decrypted successfully!";
-            } catch (e) {
-                document.getElementById('status').innerText = "Decryption failed! Wrong key or tampered data.";
-            }
-        }
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="encryptPanel">Encrypt &amp; Share</button>
+      <button type="button" class="tab" data-tab="decryptPanel">Decrypt Vault Link</button>
+      <button type="button" class="tab" data-tab="auditPanel">Operator Metadata Audit</button>
+    </nav>
 
-        window.onload = () => {
-            if (window.location.hash.includes('_')) {
-                document.getElementById('saveBtn').classList.add('hidden');
-                document.getElementById('loadBtn').classList.remove('hidden');
-                document.getElementById('code').setAttribute('readonly', 'true');
-            }
-        };
-    </script>
+    <main>
+      <section id="encryptPanel" class="panel active">
+        <form id="encryptForm" class="card">
+          <div class="grid-3">
+            <div class="field">
+              <label for="snippetTitle">Snippet Label (Non-Sensitive)</label>
+              <input id="snippetTitle" type="text" value="Production TLS Key Rotation Script" required>
+            </div>
+            <div class="field">
+              <label for="snippetLang">Syntax Profile</label>
+              <select id="snippetLang">
+                <option value="bash">Bash</option>
+                <option value="javascript">JavaScript</option>
+                <option value="python">Python</option>
+                <option value="go">Go</option>
+                <option value="sql">SQL</option>
+                <option value="json">JSON</option>
+                <option value="plaintext">Plaintext</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="kdfMode">Key Protection Mode</label>
+              <select id="kdfMode">
+                <option value="fragment-key">Random 256-bit Key in URL #Fragment</option>
+                <option value="pbkdf2-passphrase">Custom Passphrase (PBKDF2-SHA256)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="passphraseRow" class="field hidden spacer-top">
+            <label for="encPassphrase">Encryption Passphrase (Never Leaves Browser)</label>
+            <input id="encPassphrase" type="password" placeholder="Minimum 8 characters for PBKDF2-SHA256 key derivation">
+          </div>
+
+          <div class="field spacer-top">
+            <label for="plainInput">Secret Source Code / Credentials (Encrypted Locally via crypto.subtle)</label>
+            <textarea id="plainInput" rows="7" placeholder="Paste code, env secrets, or incident notes to encrypt before upload...">export DEPLOY_TOKEN="ephemeral-zero-knowledge-test-token"
+kubectl rollout restart deployment/edge-gateway -n prod</textarea>
+          </div>
+
+          <div class="controls-bar spacer-top">
+            <div class="inline-group">
+              <label class="checkbox-label"><input id="burnToggle" type="checkbox" checked> Burn After Reading (Delete After 1st Fetch)</label>
+              <select id="ttlSelect" aria-label="Expiration TTL">
+                <option value="3600">Expire in 1 Hour</option>
+                <option value="86400" selected>Expire in 24 Hours</option>
+                <option value="604800">Expire in 7 Days</option>
+              </select>
+            </div>
+            <button id="encryptSubmitBtn" type="submit" class="btn btn-primary">Encrypt &amp; Upload Ciphertext</button>
+          </div>
+        </form>
+
+        <article id="shareCard" class="card hidden">
+          <div class="card-head">
+            <h2>Zero-Knowledge Share Link Generated</h2>
+            <span id="shareBadge" class="pill pill-ready">AES-256-GCM SEALED</span>
+          </div>
+          <div class="share-box">
+            <input id="shareUrlOutput" type="text" readonly aria-label="Zero-Knowledge Share URL">
+            <button id="openDecryptBtn" type="button" class="btn btn-ghost">Test Decrypt Now</button>
+          </div>
+          <p id="shareCipherPreview" class="mono-note"></p>
+        </article>
+      </section>
+
+      <section id="decryptPanel" class="panel">
+        <form id="decryptForm" class="card form-decrypt">
+          <div class="field">
+            <label for="decUrlInput">Paste Full Vault URL (with #key=...) or Bin ID</label>
+            <input id="decUrlInput" type="text" placeholder="http://.../bin#id=...&key=...">
+          </div>
+          <div class="field">
+            <label for="decPassphrase">Passphrase (Required only for PBKDF2 links)</label>
+            <input id="decPassphrase" type="password" placeholder="Optional PBKDF2 passphrase">
+          </div>
+          <button id="decryptSubmitBtn" type="submit" class="btn btn-primary">Fetch &amp; Decrypt</button>
+        </form>
+
+        <article class="card">
+          <div class="card-head">
+            <h2 id="decTitle">Decrypted Payload</h2>
+            <span id="decStatusBadge" class="pill">Ready</span>
+          </div>
+          <pre id="decOutput" class="code-box">Paste a Vault URL above or generate one on the Encrypt tab to inspect local decryption.</pre>
+        </article>
+      </section>
+
+      <section id="auditPanel" class="panel">
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <h2>Stored Ciphertext Metadata</h2>
+              <button id="refreshAuditBtn" type="button" class="btn btn-ghost">Refresh</button>
+            </div>
+            <div id="vaultBinsList" class="empty-note">Authenticate with VAULT_ADMIN_KEY to inspect encrypted blob metadata (plaintext never stored).</div>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h2>Burn &amp; Access Audit Log</h2>
+              <span class="pill">SQLite WAL</span>
+            </div>
+            <div id="vaultEventsList" class="empty-note">Zero-knowledge lifecycle events appear here.</div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+  </div>
+  <script src="/app.js"></script>
 </body>
 </html>

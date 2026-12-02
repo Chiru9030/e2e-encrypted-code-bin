@@ -1,0 +1,34 @@
+services:
+  zk-code-bin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/chiru9030/e2e-encrypted-code-bin:v1.0.0
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      DATA_DIR: "/app/data"
+      VAULT_ADMIN_KEY: "${VAULT_ADMIN_KEY:-change-vault-admin-key-in-prod!!}"
+      JWT_SECRET: "${JWT_SECRET:-change-vault-jwt-secret-in-prod!!}"
+      RATE_LIMIT_RPM: "${RATE_LIMIT_RPM:-120}"
+      MAX_CIPHERTEXT_CHARS: "${MAX_CIPHERTEXT_CHARS:-262144}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    volumes:
+      - vault_data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  vault_data:

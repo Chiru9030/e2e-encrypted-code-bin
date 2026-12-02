@@ -1,13 +1,21 @@
 {
-    "name": "e2e-encrypted-code-bin",
-    "version": "1.0.0",
-    "description": "Zero knowledge code pastebin",
-    "main": "server.js",
-    "scripts": {
-        "start": "node server.js"
-    },
-    "dependencies": {
-        "cors": "^2.8.5",
-        "express": "^4.18.2"
-    }
+  "name": "e2e-encrypted-code-bin",
+  "version": "1.0.0",
+  "description": "Zero-knowledge E2E encrypted code vault backed by Node 22 SQLite WAL, WebCrypto AES-256-GCM, PBKDF2 key wrapping, and burn-after-reading controls.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "pino": "^9.6.0",
+    "zod": "^3.24.2"
+  },
+  "license": "MIT"
 }

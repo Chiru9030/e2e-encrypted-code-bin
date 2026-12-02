@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: e2e-code-bin-config
+  namespace: e2e-code-bin
+data:
+  HOST: "0.0.0.0"
+  PORT: "3000"
+  DATA_DIR: "/app/data"
+  RATE_LIMIT_RPM: "120"
+  MAX_CIPHERTEXT_CHARS: "262144"
+  LOG_LEVEL: "info"

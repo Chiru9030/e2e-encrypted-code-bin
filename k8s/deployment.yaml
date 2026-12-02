@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: e2e-code-bin
+  namespace: e2e-code-bin
+  labels:
+    app: e2e-code-bin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: e2e-code-bin
+  template:
+    metadata:
+      labels:
+        app: e2e-code-bin
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: e2e-code-bin
+          image: ghcr.io/chiru9030/e2e-encrypted-code-bin:v1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: e2e-code-bin-config
+          env:
+            - name: VAULT_ADMIN_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: e2e-code-bin-secrets
+                  key: VAULT_ADMIN_KEY
+                  optional: true
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: e2e-code-bin-secrets
+                  key: JWT_SECRET
+                  optional: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 3000
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          volumeMounts:
+            - name: data-vol
+              mountPath: /app/data
+            - name: tmp-vol
+              mountPath: /tmp
+      volumes:
+        - name: data-vol
+          emptyDir: {}
+        - name: tmp-vol
+          emptyDir: {}
